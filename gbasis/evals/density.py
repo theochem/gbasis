@@ -70,7 +70,7 @@ def evaluate_density(
     basis,
     points,
     transform=None,
-    threshold=-1.0e-8,
+    threshold=1.0e-8,
     screen_basis=False,
     tol_screen=1e-8,
 ):
@@ -108,7 +108,7 @@ def evaluate_density(
     threshold : float, optional
         Lower bound for the density. Density values below this threshold are clipped to
         `threshold` (with a warning). Use `-np.inf` to disable clipping entirely.
-        Default is -1e-8.
+        Default is 1e-8.
     screen_basis : bool, optional
         Whether to screen out points with negligible contributions. Default value is False.
     tol_screen : float
