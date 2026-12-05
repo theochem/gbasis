@@ -87,3 +87,20 @@ This is a partial list of the features that are supported in `gbasis`:
 - point charge interaction integral (`gbasis.point_charge.point_charge_integral`)
 - nuclear-electron attraction integral (`gbasis.point_charge.point_charge_integral`)
 - electron-electron repulsion integral (`gbasis.electron_repulsion.electron_repulsion_integral`)
+
+## Units
+
+All quantities in `gbasis` are expressed in **atomic units**, both for inputs and outputs, unless
+explicitly stated otherwise. In particular:
+
+| Quantity | Unit |
+|---|---|
+| Coordinates (atomic centers, basis function centers, grid points, point charges) | Bohr ($a_0$) |
+| Primitive Gaussian exponents | Bohr<sup>-2</sup> |
+| Point charges | elementary charge ($e$) |
+| Energy integrals (kinetic energy, nuclear-electron attraction, point charge, electron repulsion) | Hartree ($E_h$) |
+| Electron density | electrons / Bohr<sup>3</sup> |
+| Electrostatic potential | Hartree / $e$ |
+
+No unit conversion is performed internally. If your molecular geometry is in Ångström, convert it to
+Bohr before passing it to `gbasis` (1 Å ≈ 1.8897261 Bohr).

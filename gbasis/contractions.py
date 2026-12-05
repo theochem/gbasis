@@ -68,7 +68,7 @@ class GeneralizedContractionShell:
     Attributes
     ----------
     coord : np.ndarray(3,)
-        Coordinate of the center of the contractions.
+        Coordinate of the center of the contractions, in atomic units (Bohr).
     angmom : int
         Angular momentum of the contractions.
 
@@ -86,7 +86,8 @@ class GeneralizedContractionShell:
         transforming the contractions from the Cartesian to spherical coordinate system.
         Property of `GeneralizedContractionShell`.
     exps : np.ndarray(K,)
-        Exponents of the primitives, :math:`\{\alpha_i\}_{i=1}^K`.
+        Exponents of the primitives, :math:`\{\alpha_i\}_{i=1}^K`, in atomic units
+        (inverse Bohr squared).
     coeffs : np.ndarray(K, M)
         Contraction coefficients, :math:`\{d_{ij}\}`, of the primitives.
         First axis corresponds to the primitive and the second axis corresponds to the segmented
@@ -126,7 +127,7 @@ class GeneralizedContractionShell:
             :math:`\sum_i \mathbf{a} = a_x + a_y + a_z`
 
         coord : np.ndarray(3,)
-            Coordinate of the center of the contractions.
+            Coordinate of the center of the contractions, in atomic units (Bohr).
         coeffs : {np.ndarray(K,), np.ndarray(K, M)}
             Contraction coefficients, :math:`\{d_{ij}\}`, of the primitives.
             If a two-dimensional array is given, the first axis corresponds to the primitive and the
@@ -134,7 +135,8 @@ class GeneralizedContractionShell:
             If a one-dimensional array is given, a `newaxis` will be inserted in the second
             dimension.
         exps : np.ndarray(K,)
-            Exponents of the primitives, :math:`\{\alpha_i\}_{i=1}^K`.
+            Exponents of the primitives, :math:`\{\alpha_i\}_{i=1}^K`, in atomic units
+            (inverse Bohr squared).
         coord_type : str
             Coordinate type of the contraction. Options include "cartesian" or "c" and
             "spherical" or "p".

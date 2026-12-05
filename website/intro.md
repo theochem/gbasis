@@ -36,4 +36,18 @@ GBasis is a pure-Python package for evaluating and analytically integrating Gaus
 
 Since basis set manipulation is often slow, Quantum Chemistry packages in Python often interface to a lower-level lanaguage, such as C++ and Fortran, for these parts, resulting in a more difficult build process and limited distribution. The hope is that gbasis can fill in this gap without a significant difference in performance.
 
+## Units
+All quantities in GBasis are expressed in **atomic units**, both for inputs and outputs, unless explicitly stated otherwise. In particular:
+
+| Quantity | Unit |
+|---|---|
+| Coordinates (atomic centers, basis function centers, grid points, point charges) | Bohr ($a_0$) |
+| Primitive Gaussian exponents | Bohr<sup>-2</sup> |
+| Point charges | elementary charge ($e$) |
+| Energy integrals (kinetic energy, nuclear-electron attraction, point charge, electron repulsion) | Hartree ($E_h$) |
+| Electron density | electrons / Bohr<sup>3</sup> |
+| Electrostatic potential | Hartree / $e$ |
+
+No unit conversion is performed internally. If your molecular geometry is in Ångström, convert it to Bohr before passing it to GBasis (1 Å ≈ 1.8897261 Bohr).
+
 <!-- #endregion -->
