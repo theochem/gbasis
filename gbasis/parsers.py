@@ -176,7 +176,7 @@ def make_contractions(basis_dict, atoms, coords, coord_types):
     atoms : N-list/tuple of str
         Atoms at which the contractions are centered.
     coords : np.ndarray(N, 3)
-        Coordinates of each atom.
+        Coordinates of each atom, in atomic units (Bohr).
     coord_types : {"cartesian"/"c", list/tuple of "cartesian"/"c" or "spherical"/"p", "spherical"/"p"}
         Types of the coordinate system for the contractions.
         If "cartesian" or "c", then all of the contractions are treated as Cartesian contractions.
