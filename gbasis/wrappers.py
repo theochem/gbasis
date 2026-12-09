@@ -306,7 +306,7 @@ def from_pyscf(mol):
             return super().angmom_components_sph
 
     basis = []
-    for atom, coord in mol._atom:
+    for icenter, (atom, coord) in enumerate(mol._atom):
         basis_info = mol._basis[atom]
 
         for shell in basis_info:
@@ -314,6 +314,8 @@ def from_pyscf(mol):
             exps_coeffs = np.vstack(shell[1:])
             exps = np.array(exps_coeffs[:, 0])
             coeffs = np.array(exps_coeffs[:, 1:])
-            basis.append(PyscfShell(angmom, np.array(coord), coeffs, exps, coord_types))
+            basis.append(
+                PyscfShell(angmom, np.array(coord), coeffs, exps, coord_types, icenter=icenter)
+            )
 
     return tuple(basis)
