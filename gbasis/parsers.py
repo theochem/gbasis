@@ -48,7 +48,9 @@ def parse_nwchem(nwchem_basis_file):
         coeffs_gen = []
         for line in exps_coeffs:
             test = re.search(
-                r"^\s*([0-9\.DE\+\-]+)\s+((?:(?:[0-9\.DE\+\-]+)\s+)*(?:[0-9\.DE\+\-]+))\s*$", line
+                r"^\s*([0-9\.DE\+\-]+)\s+((?:(?:[0-9\.DE\+\-]+)\s+)*(?:[0-9\.DE\+\-]+))\s*$",
+                line,
+                re.IGNORECASE,
             )
             try:
                 exp, coeff_gen = test.groups()
@@ -132,6 +134,7 @@ def parse_gbs(gbs_basis_file):
                 test = re.search(
                     r"^\s*([0-9\.DE\+\-]+)\s+((?:(?:[0-9\.DE\+\-]+)\s+)*(?:[0-9\.DE\+\-]+))\s*$",
                     line,
+                    re.IGNORECASE,
                 )
                 try:
                     exp, coeff_seg = test.groups()

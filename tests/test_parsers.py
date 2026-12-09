@@ -824,3 +824,23 @@ def test_make_contractions():
         test[1].exps,
         np.array([35.52322122, 6.513143725, 1.822142904, 0.625955266, 0.243076747, 0.100112428]),
     )
+
+
+@pytest.mark.parametrize(
+    "parser, text",
+    [
+        (parse_nwchem, "#basis\n#\nH    S\n  3.0e+00  1.0e-01\n  6.0d-01  5.0d-01\nEND\n"),
+        (
+            parse_gbs,
+            "!basis\n****\nH     0\nS    2   1.00\n  3.0e+00  1.0e-01\n  6.0d-01  5.0d-01\n****\n",
+        ),
+    ],
+)
+def test_parse_lowercase_exponents(tmp_path, parser, text):
+    """Test that lines with lowercase exponent markers are not skipped."""
+    basis_file = tmp_path / "basis.txt"
+    basis_file.write_text(text)
+    angmom, exps, coeffs = parser(str(basis_file))["H"][0]
+    assert angmom == 0
+    assert np.allclose(exps, [3.0, 0.6])
+    assert np.allclose(coeffs.ravel(), [0.1, 0.5])
