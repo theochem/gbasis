@@ -151,3 +151,20 @@ def test_from_pyscf():
     assert test[0].angmom_components_sph == ("c0",)
     assert test[1].angmom_components_sph == ("c1", "s1", "c0")
     assert test[2].angmom_components_sph == ("s2", "s1", "c0", "c1", "c2")
+
+
+def test_from_pyscf_icenter():
+    """Test that the shells from `from_pyscf` know the index of their atom."""
+
+    class Mole:
+        """Minimal stand-in for `pyscf.gto.Mole`, so that pyscf is not needed."""
+
+        cart = False
+        _atom = [("H", (0.0, 0.0, 0.0)), ("He", (0.0, 0.0, 1.4)), ("H", (0.0, 0.0, 2.8))]
+        _basis = {
+            "H": [[0, [3.4, 0.15], [0.6, 0.53]], [1, [0.8, 1.0]]],
+            "He": [[0, [6.3, 1.0]]],
+        }
+
+    basis = from_pyscf(Mole())
+    assert [shell.icenter for shell in basis] == [0, 0, 1, 2, 2]
