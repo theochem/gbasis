@@ -166,7 +166,7 @@ def parse_gbs(gbs_basis_file):
     return output
 
 
-def make_contractions(basis_dict, atoms, coords, coord_types):
+def make_contractions(basis_dict, atoms, coords, coord_types, normalized_prim_coeffs=False):
     """Return the contractions that correspond to the given atoms for the given basis.
 
     Parameters
@@ -184,6 +184,10 @@ def make_contractions(basis_dict, atoms, coords, coord_types):
         If list/tuple, then each entry must be a "cartesian" (or "c") or "spherical" (or "p") to specify the
         coordinate type of each `GeneralizedContractionShell` instance.
         Default value is "spherical".
+    normalized_prim_coeffs : bool, optional
+        If True, contraction coefficients in `basis_dict` are assumed to already include
+        primitive normalization constants and are converted to the standard `gbasis` convention.
+        Default is False.
 
     Returns
     -------
@@ -196,8 +200,7 @@ def make_contractions(basis_dict, atoms, coords, coord_types):
     TypeError
         If `atoms` is not a list or tuple of strings.
         If `coords` is not a two-dimensional `numpy` array with 3 columns.
-        If `tol` is not a float.
-        If `ovr` is not boolean
+        If `normalized_prim_coeffs` is not a boolean.
     ValueError
         If the length of atoms is not equal to the number of rows of `coords`.
 
@@ -208,6 +211,8 @@ def make_contractions(basis_dict, atoms, coords, coord_types):
         raise TypeError(
             "Coordinates must be provided as a two-dimensional `numpy` array with three columns."
         )
+    if not isinstance(normalized_prim_coeffs, bool):
+        raise TypeError("`normalized_prim_coeffs` must be a boolean.")
 
     if len(atoms) != coords.shape[0]:
         raise ValueError("Number of atoms must be equal to the number of rows in the coordinates.")
@@ -242,6 +247,7 @@ def make_contractions(basis_dict, atoms, coords, coord_types):
                     exps,
                     coord_types.pop(0),
                     icenter=icenter,
+                    normalized_prim_coeffs=normalized_prim_coeffs,
                 )
             )
     return tuple(basis)

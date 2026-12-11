@@ -1,5 +1,11 @@
 """Test gbasis.parsers."""
+from gbasis.evals.eval import evaluate_basis
+from gbasis.integrals.electron_repulsion import electron_repulsion_integral
+from gbasis.integrals.kinetic_energy import kinetic_energy_integral
+from gbasis.integrals.nuclear_electron_attraction import nuclear_electron_attraction_integral
+from gbasis.integrals.overlap import overlap_integral
 from gbasis.parsers import make_contractions, parse_gbs, parse_nwchem
+from gbasis.utils import factorial2
 import numpy as np
 import pytest
 from utils import find_datafile
@@ -823,4 +829,87 @@ def test_make_contractions():
     assert np.allclose(
         test[1].exps,
         np.array([35.52322122, 6.513143725, 1.822142904, 0.625955266, 0.243076747, 0.100112428]),
+    )
+
+
+def test_make_contractions_normalized_prim_coeffs_xtb(tmp_path):
+    """Test make_contractions with normalized primitive coefficients on xTB H basis."""
+    xtb_basis_text = """BASIS "ao basis" SPHERICAL PRINT
+#
+H    s
+      7.611997207059968      0.18536103626168826
+      1.392901705880201      0.23771678223106302
+      0.3869633462504825     0.1863220559732388
+      0.12842965592697322    0.044589693726254674
+H    s
+      10.256286070314902     -1.3186544678254288
+      0.622796532587539      1.6038777007695835
+      0.23910076678539138    0.6013230101772801
+      7.611997207059968      -0.9809043198633103
+      1.392901705880201      -1.2579635035340504
+      0.3869633462504825     -0.9859898999050776
+      0.12842965592697322    -0.23596233641959458
+END
+"""
+    basis_file = tmp_path / "H_xtb.nwchem"
+    basis_file.write_text(xtb_basis_text, encoding="utf-8")
+    basis_dict = parse_nwchem(str(basis_file))
+    coords = np.array([[0.0, 0.0, 0.0]])
+
+    basis_norm = make_contractions(
+        basis_dict, ["H"], coords, "spherical", normalized_prim_coeffs=True
+    )
+    overlap = overlap_integral(basis_norm)
+    assert np.allclose(overlap, np.eye(2), atol=1e-8)
+    assert np.isclose(overlap[0, 1], 8.504019710642297e-10, atol=1e-12)
+
+    with pytest.raises(TypeError):
+        make_contractions(basis_dict, ["H"], coords, "spherical", normalized_prim_coeffs="True")
+
+
+@pytest.mark.parametrize("coord_type", ["spherical", "cartesian"])
+def test_make_contractions_normalized_prim_coeffs_integrals(coord_type):
+    """Test integrals and basis evaluation match for normalized primitive coefficients."""
+    # Use a compact multi-shell basis covering s, p, d, f and generalized contractions.
+    raw_dict = {
+        "H": [
+            (0, np.array([3.4, 0.6, 0.15]), np.array([[0.15, -0.1], [0.55, 0.6], [0.45, -0.7]])),
+            (1, np.array([1.2, 0.3]), np.array([0.4, 0.7])),
+            (2, np.array([1.5, 0.4]), np.array([0.6, 0.5])),
+            (3, np.array([0.9, 0.25]), np.array([0.5, 0.6])),
+        ]
+    }
+    norm_dict = {"H": []}
+    for angmom, exps, coeffs in raw_dict["H"]:
+        prim_norm = (
+            (2 * exps / np.pi) ** (3 / 4)
+            * ((4 * exps) ** (angmom / 2))
+            / np.sqrt(factorial2(2 * angmom - 1))
+        )
+        scaled = coeffs * prim_norm if coeffs.ndim == 1 else coeffs * prim_norm[:, np.newaxis]
+        norm_dict["H"].append((angmom, exps, scaled))
+
+    coords = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.4]])
+    charges = np.array([1.0, 1.0])
+    pts = np.array([[0.1, -0.2, 0.3], [0.4, 0.5, 1.1]])
+
+    basis_ref = make_contractions(raw_dict, ["H", "H"], coords, coord_type)
+    basis_norm = make_contractions(
+        norm_dict, ["H", "H"], coords, coord_type, normalized_prim_coeffs=True
+    )
+
+    assert np.allclose(overlap_integral(basis_norm), overlap_integral(basis_ref))
+    assert np.allclose(kinetic_energy_integral(basis_norm), kinetic_energy_integral(basis_ref))
+    assert np.allclose(
+        nuclear_electron_attraction_integral(basis_norm, coords, charges),
+        nuclear_electron_attraction_integral(basis_ref, coords, charges),
+    )
+    assert np.allclose(
+        evaluate_basis(basis_norm, pts),
+        evaluate_basis(basis_ref, pts),
+    )
+    # Check 2-electron integrals on s/p/d subset to keep test fast.
+    assert np.allclose(
+        electron_repulsion_integral(basis_norm[:3]),
+        electron_repulsion_integral(basis_ref[:3]),
     )
