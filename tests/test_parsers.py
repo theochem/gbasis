@@ -758,6 +758,42 @@ def test_parse_gbs_anorcc():
     assert np.allclose(test["H"][3][2], np.array([[1.0000000]]))
 
 
+H_STO3G_LINES = [
+    "      3.42525091             0.15432897",
+    "      0.62391373             0.53532814",
+    "      0.16885540             0.44463454",
+]
+
+
+def check_h_sto3g(test):
+    """Check the parsed basis of a file with only the STO-3G s shell of H."""
+    assert list(test) == ["H"]
+    assert len(test["H"]) == 1
+    assert test["H"][0][0] == 0
+    assert np.allclose(test["H"][0][1], [3.42525091, 0.62391373, 0.16885540])
+    assert np.allclose(test["H"][0][2], np.array([[0.15432897], [0.53532814], [0.44463454]]))
+
+
+@pytest.mark.parametrize(
+    "preamble",
+    [["# a comment line", 'BASIS "ao basis" PRINT'], ['BASIS "ao basis" PRINT'], []],
+)
+def test_parse_nwchem_preamble(tmp_path, preamble):
+    """Test that parse_nwchem does not depend on the lines before the first element."""
+    path = tmp_path / "basis.nwchem"
+    path.write_text("\n".join([*preamble, "H    S", *H_STO3G_LINES, "END", ""]))
+    check_h_sto3g(parse_nwchem(str(path)))
+
+
+@pytest.mark.parametrize("preamble", [["! a comment line"], []])
+def test_parse_gbs_preamble(tmp_path, preamble):
+    """Test that parse_gbs does not depend on the lines before the first element."""
+    path = tmp_path / "basis.gbs"
+    lines = [*preamble, "****", "H     0", "S   3   1.00", *H_STO3G_LINES, "****", ""]
+    path.write_text("\n".join(lines))
+    check_h_sto3g(parse_gbs(str(path)))
+
+
 def test_make_contractions():
     """Test gbasis.contractions.make_contractions."""
     basis_dict = parse_nwchem(find_datafile("data_sto6g.nwchem"))
