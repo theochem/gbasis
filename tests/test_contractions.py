@@ -282,3 +282,60 @@ def test_assign_norm_cont():
     )
     test.assign_norm_cont()
     assert np.allclose(test.norm_cont, 1)
+
+
+def test_norm_prim_sph():
+    """Test GeneralizedContractionShell.norm_prim_sph."""
+    exps = np.array([0.25, 1.5])
+    for angmom in range(4):
+        shell = GeneralizedContractionShell(
+            angmom, np.array([0.0, 0.0, 0.0]), np.array([1.0, 0.5]), exps, "spherical"
+        )
+        # Spherical primitive norm equals the axial Cartesian component (l, 0, 0) norm.
+        assert np.allclose(shell.norm_prim_sph, shell.norm_prim_cart[0])
+
+
+def test_normalized_prim_coeffs():
+    """Test GeneralizedContractionShell with normalized_prim_coeffs=True."""
+    coord = np.array([0.0, 0.5, -0.2])
+    exps = np.array([3.5, 0.8, 0.2])
+
+    for coord_type in ["cartesian", "spherical"]:
+        for angmom in range(4):
+            for raw_coeffs in [
+                np.array([0.2, 0.5, 0.4]),
+                np.array([[0.2, -0.1], [0.5, 0.7], [0.4, -0.6]]),
+            ]:
+                ref = GeneralizedContractionShell(angmom, coord, raw_coeffs, exps, coord_type)
+                prim_norm = ref.norm_prim_sph
+                scaled_coeffs = (
+                    raw_coeffs * prim_norm
+                    if raw_coeffs.ndim == 1
+                    else raw_coeffs * prim_norm[:, np.newaxis]
+                )
+                scaled_copy = scaled_coeffs.copy()
+                converted = GeneralizedContractionShell(
+                    angmom,
+                    coord,
+                    scaled_coeffs,
+                    exps,
+                    coord_type,
+                    normalized_prim_coeffs=True,
+                )
+                assert np.allclose(converted.coeffs, ref.coeffs)
+                assert np.allclose(converted.norm_cont, ref.norm_cont)
+                # Ensure input array is not mutated in place.
+                assert np.array_equal(scaled_coeffs, scaled_copy)
+
+    with pytest.raises(TypeError):
+        GeneralizedContractionShell(
+            0, coord, np.array([1.0]), np.array([0.5]), "spherical", normalized_prim_coeffs=1
+        )
+    with pytest.raises(ValueError):
+        GeneralizedContractionShell(
+            0, coord, np.array([1.0]), np.array([0.0]), "spherical", normalized_prim_coeffs=True
+        )
+    with pytest.raises(ValueError):
+        GeneralizedContractionShell(
+            0, coord, np.array([1.0]), np.array([-0.5]), "spherical", normalized_prim_coeffs=True
+        )

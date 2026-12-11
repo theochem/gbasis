@@ -101,6 +101,10 @@ class GeneralizedContractionShell:
         `L` is the number of contracted Cartesian Gaussian functions for the given angular
         momentum, i.e. :math:`(\ell + 1) * (\ell + 2) / 2`.
         Property of `GeneralizedContractionShell`.
+    norm_prim_sph : np.ndarray(K,)
+        The normalization constants of the spherical Gaussian primitives.
+        `K` is the number of exponents (i.e. primitives).
+        Property of `GeneralizedContractionShell`.
     num_cart : int
         Number of Cartesian contractions of angular momentum, :math:`\ell`.
         Property of `GeneralizedContractionShell`.
@@ -115,7 +119,16 @@ class GeneralizedContractionShell:
 
     """
 
-    def __init__(self, angmom, coord, coeffs, exps, coord_type, icenter=None):
+    def __init__(
+        self,
+        angmom,
+        coord,
+        coeffs,
+        exps,
+        coord_type,
+        icenter=None,
+        normalized_prim_coeffs=False,
+    ):
         r"""Initialize a GeneralizedContractionShell instance.
 
         Parameters
@@ -140,11 +153,30 @@ class GeneralizedContractionShell:
             "spherical" or "p".
         icenter : np.int64 or None (optional)
             Index for the atomic center for the contraction
+        normalized_prim_coeffs : bool, optional
+            If True, `coeffs` are assumed to already include the primitive normalization
+            constants :math:`N_s(\alpha_i, \ell)` and are converted to the standard `gbasis`
+            convention by dividing out `norm_prim_sph`. Default is False.
+
+        Raises
+        ------
+        TypeError
+            If `normalized_prim_coeffs` is not a boolean.
+        ValueError
+            If `normalized_prim_coeffs` is True and any exponent in `exps` is non-positive.
         """
         self.angmom = angmom
         self.coord = coord
         self.coeffs = coeffs
         self.exps = exps
+        if not isinstance(normalized_prim_coeffs, bool):
+            raise TypeError("`normalized_prim_coeffs` must be a boolean.")
+        if normalized_prim_coeffs:
+            if np.any(self.exps <= 0):
+                raise ValueError(
+                    "Primitive exponents must be positive when `normalized_prim_coeffs=True`."
+                )
+            self.coeffs = self.coeffs / self.norm_prim_sph[:, np.newaxis]
         self.assign_norm_cont()
         self.coord_type = coord_type
         self.icenter = icenter
@@ -458,6 +490,31 @@ class GeneralizedContractionShell:
             (2 * exponents / np.pi) ** (3 / 4)
             * ((4 * exponents) ** (self.angmom / 2))
             / np.sqrt(np.prod(factorial2(2 * angmom_components_cart - 1), axis=1))
+        )
+
+    @property
+    def norm_prim_sph(self):
+        r"""Return the normalization constants of the spherical Gaussian primitives.
+
+        For a spherical primitive with exponent :math:`\alpha_i` and angular momentum
+        :math:`\ell`, the normalization constant is:
+
+        .. math::
+           N_s(\alpha_i, \ell) = \sqrt{
+           \left(\frac{2\alpha_i}{\pi}\right)^\frac{3}{2}
+           \frac{(4\alpha_i)^{\ell}}{(2\ell - 1)!!}}
+
+        Returns
+        -------
+        norm_prim_sph : np.ndarray(K,)
+            The normalization constants of the spherical Gaussian primitives.
+            `K` is the number of exponents (i.e. primitives).
+
+        """
+        return (
+            (2 * self.exps / np.pi) ** (3 / 4)
+            * ((4 * self.exps) ** (self.angmom / 2))
+            / np.sqrt(factorial2(2 * self.angmom - 1))
         )
 
     @property
