@@ -456,6 +456,24 @@ def test_parse_gbs_sto6g():
     )
 
 
+def test_parse_gbs_scale_factor(tmp_path):
+    """Test that gbasis.parsers.parse_gbs applies the scale factor of each shell."""
+    path = tmp_path / "scaled.gbs"
+    path.write_text(
+        "!\n! scaled shells\n\nH     0\n"
+        "S   2   1.24\n  2.0  0.4\n  0.5  0.6\n"
+        "SP   1   0.50\n  0.8  1.0  1.0\n"
+        "D   1   1.00\n  0.7  1.0\n"
+        "****\n"
+    )
+    test = parse_gbs(str(path))["H"]
+    assert [shell[0] for shell in test] == [0, 0, 1, 2]
+    assert np.allclose(test[0][1], np.array([2.0, 0.5]) * 1.24**2)
+    assert np.allclose(test[1][1], [0.2])
+    assert np.allclose(test[2][1], [0.2])
+    assert np.allclose(test[3][1], [0.7])
+
+
 def test_parse_gbs_631g():
     """Test gbasis.parsers.parse_gbs for 6-31G."""
     test = parse_gbs(find_datafile("data_631g.gbs"))
