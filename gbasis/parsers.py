@@ -115,15 +115,18 @@ def parse_gbs(gbs_basis_file):
     for atom, shells in zip(atoms, basis):
         output.setdefault(atom, [])
 
-        shells = re.split(r"\n?\s*(\w+)\s+\w+\s+\w+\.\w+\s*\n", shells)
+        shells = re.split(r"\n?\s*(\w+)\s+\w+\s+(\w+\.[\w\+\-]*)\s*\n", shells)
         # remove the ends
         atom_basis = shells[1:]
         # get angular momentums
-        angmom_shells = atom_basis[::2]
+        angmom_shells = atom_basis[::3]
+        # get scale factors
+        scales = atom_basis[1::3]
         # get exponents and coefficients
-        exps_coeffs_shells = atom_basis[1::2]
+        exps_coeffs_shells = atom_basis[2::3]
 
-        for angmom_seg, exp_coeffs in zip(angmom_shells, exps_coeffs_shells):
+        for angmom_seg, scale, exp_coeffs in zip(angmom_shells, scales, exps_coeffs_shells):
+            scale = float(scale.lower().replace("d", "e"))
             angmom_seg = [dict_angmom[i.lower()] for i in angmom_seg]
             exps = []
             coeffs_seg = []
@@ -144,6 +147,9 @@ def parse_gbs(gbs_basis_file):
                 exps.append(exp)
                 coeffs_seg.append(coeff_seg)
             exps = np.array(exps)
+            # exponents are multiplied by the square of the scale factor
+            if scale > 0:
+                exps *= scale**2
             coeffs_seg = np.array(coeffs_seg)
             # if len(angmom_seg) == 1:
             #     coeffs_seg = coeffs_seg[:, None]
