@@ -1,8 +1,94 @@
 """1 and 2-index screening functions"""
 
+from functools import lru_cache
 import numpy as np
 from scipy.special import lambertw
 from gbasis.utils import factorial2
+
+
+def _max_cartesian_norm_factor(alpha, angm):
+    r"""Return the maximum 3D Cartesian primitive normalization constant for angular momentum ``angm``.
+
+    For a Cartesian primitive with exponent :math:`\alpha` and angular momentum components
+    :math:`(a_x, a_y, a_z)` summing to :math:`\ell`, the 3D normalization constant is
+
+    .. math::
+
+        N(\alpha, \mathbf{a}) = \left(\frac{2\alpha}{\pi}\right)^{\frac{3}{4}}
+            \frac{(4\alpha)^{\frac{\ell}{2}}}{\sqrt{(2a_x - 1)!! (2a_y - 1)!! (2a_z - 1)!!}}.
+
+    The denominator is minimized when :math:`a_x, a_y, a_z` are distributed as evenly as possible.
+    """
+    q, r = divmod(angm, 3)
+    denom = (factorial2(2 * q - 1) ** (3 - r)) * (factorial2(2 * q + 1) ** r)
+    return (2 * alpha / np.pi) ** 0.75 * (4 * alpha) ** (angm / 2) / np.sqrt(denom)
+
+
+def _deriv_poly_coeffs_1d(angm_1d, deriv_1d):
+    """Return polynomial coefficients ``Q`` (increasing powers) for ``d^p/du^p (u^a exp(-u^2))``."""
+    coeffs = np.zeros(angm_1d + 1, dtype=float)
+    coeffs[angm_1d] = 1.0
+    for _ in range(deriv_1d):
+        next_coeffs = np.zeros(len(coeffs) + 1, dtype=float)
+        if len(coeffs) > 1:
+            next_coeffs[:-2] += coeffs[1:] * np.arange(1, len(coeffs), dtype=float)
+        next_coeffs[1:] += -2.0 * coeffs
+        coeffs = next_coeffs
+    return coeffs
+
+
+def _max_deriv_factor_1d(angm_1d, deriv_1d):
+    """Return ``sup_u |d^p/du^p (u^a exp(-u^2))|``."""
+    q = _deriv_poly_coeffs_1d(angm_1d, deriv_1d)
+    q_deriv = _deriv_poly_coeffs_1d(angm_1d, deriv_1d + 1)
+    roots = np.polynomial.polynomial.polyroots(q_deriv)
+    real_roots = roots[np.abs(roots.imag) < 1e-12].real
+    pts = np.concatenate(([0.0], real_roots))
+    vals = np.abs(np.polynomial.polynomial.polyval(pts, q)) * np.exp(-(pts**2))
+    return float(np.max(vals))
+
+
+def _compositions_3d(total):
+    """Yield all 3-tuples of non-negative integers summing to ``total``."""
+    for x in range(total + 1):
+        for y in range(total - x + 1):
+            yield (x, y, total - x - y)
+
+
+@lru_cache(maxsize=None)
+def _max_deriv_factor_3d(angm, deriv_order):
+    """Return ``max_{a, d} prod_i sup_u |d^{d_i}/du^{d_i} (u^{a_i} exp(-u^2))|``."""
+    max_1d = {
+        (a, d): _max_deriv_factor_1d(a, d)
+        for a in range(angm + 1)
+        for d in range(deriv_order + 1)
+    }
+    best = 0.0
+    for ax, ay, az in _compositions_3d(angm):
+        for dx, dy, dz in _compositions_3d(deriv_order):
+            val = max_1d[(ax, dx)] * max_1d[(ay, dy)] * max_1d[(az, dz)]
+            if val > best:
+                best = val
+    return best
+
+
+@lru_cache(maxsize=None)
+def _poly_abs_bound_3d(angm, deriv_order):
+    """Return the coefficient sum bound for ``|d^k (x^ax y^ay z^az exp(-r^2))|`` for ``r >= 1``."""
+    if deriv_order == 0:
+        return 1.0
+    abs_sum_1d = {
+        (a, d): float(np.sum(np.abs(_deriv_poly_coeffs_1d(a, d))))
+        for a in range(angm + 1)
+        for d in range(deriv_order + 1)
+    }
+    best = 0.0
+    for ax, ay, az in _compositions_3d(angm):
+        for dx, dy, dz in _compositions_3d(deriv_order):
+            val = abs_sum_1d[(ax, dx)] * abs_sum_1d[(ay, dy)] * abs_sum_1d[(az, dz)]
+            if val > best:
+                best = val
+    return best
 
 
 def is_two_index_overlap_screened(contractions_one, contractions_two, tol_screen):
@@ -116,18 +202,20 @@ def compute_primitive_cutoff_radius(c, alpha, angm, deriv_order, tol_screen):
         n = \left( \frac{2 \alpha}{\pi} \right)^{\frac{1}{4}}
             \frac{(4 \alpha)^{\frac{\ell}{2}}}{\sqrt{(2\ell + 1)!!}}
 
-    The radial bound accounts for the polynomial factors arising from derivatives:
+    The radial bound accounts for the 3D Cartesian normalization and polynomial factors
+    arising from derivatives:
 
     .. math::
 
-        |\partial_x^p \partial_y^q \partial_z^r \chi(\mathbf{r})| \lesssim r^{\ell+k} e^{-\alpha r^2},
-        \quad k = p+q+r
+        n = \left( \frac{2 \alpha}{\pi} \right)^{\frac{3}{4}}
+            \frac{(4 \alpha)^{\frac{\ell}{2}}}{\sqrt{(2q - 1)!!^{3-r} (2q + 1)!!^r}},
+        \quad \ell = 3q + r, \; 0 \le r < 3
 
     Parameters
     ----------
-    c : float
+    c : float or np.ndarray
         Coefficient of the primitive Gaussian.
-    alpha : float
+    alpha : float or np.ndarray
         Exponent :math:`\alpha` of the primitive Gaussian.
     angm : int
         Angular momentum quantum number :math:`\ell` of the primitive Gaussian.
@@ -138,33 +226,47 @@ def compute_primitive_cutoff_radius(c, alpha, angm, deriv_order, tol_screen):
 
     Returns
     -------
-    float
+    float or np.ndarray
         The cutoff radius at which the radial bound of the Gaussian (or its derivative) drops below
         the specified tolerance.
     """
-    # Compute normalization factor n for the primitive Gaussian
-    n = (2 * alpha / np.pi) ** 0.25 * (4 * alpha) ** (angm / 2) / np.sqrt(factorial2(2 * angm + 1))
+    upper_bound = compute_primitive_upper_bound(c, alpha, angm, deriv_order)
+    n = _max_cartesian_norm_factor(alpha, angm)
+    poly_bound = _poly_abs_bound_3d(angm, deriv_order)
+    amp = np.abs(c) * n * (alpha ** ((deriv_order - angm) / 2)) * poly_bound
 
-    # effective angular momentum including derivative order
     eff_angm = angm + deriv_order
-    # Worst-case k-th derivative scales as (2\alpha r)^k, so tighten tolerance by (2\alpha)^k
-    eff_tol_screen = tol_screen / (2 * alpha) ** deriv_order
+    # Avoid division by zero or invalid logs when the primitive is already below tol_screen
+    safe_amp = np.where(upper_bound > tol_screen, amp, 1.0)
 
-    # special case for effective angular momentum 0. Solution found using logarithm
     if eff_angm == 0:
-        return np.sqrt(-np.log(eff_tol_screen / (c * n)) / alpha)
-    # general case for effective angular momentum > 0. Solution found in terms of the Lambert W
-    # function W_{-1} branch corresponds to the outermost solution
-    lambert_input_value = -2 * alpha * (eff_tol_screen / (c * n)) ** (2 / eff_angm) / eff_angm
-    return np.sqrt(-(eff_angm / (2 * alpha)) * lambertw(lambert_input_value, k=-1).real)
+        rho = np.where(
+            upper_bound > tol_screen,
+            np.sqrt(np.maximum(0.0, -np.log(tol_screen / safe_amp))),
+            0.0,
+        )
+    else:
+        lambert_input = -(2.0 / eff_angm) * (tol_screen / safe_amp) ** (2.0 / eff_angm)
+        # Clamp input to [-1/e, 0) in case tol_screen is near the polynomial-bound peak
+        lambert_input = np.maximum(lambert_input, -np.exp(-1.0))
+        rho = np.sqrt(-(eff_angm / 2.0) * lambertw(lambert_input, k=-1).real)
+        if deriv_order > 0:
+            # Polynomial-sum bound applies for rho = sqrt(alpha) * r >= 1
+            rho = np.maximum(rho, 1.0)
+        rho = np.where(upper_bound > tol_screen, rho, 0.0)
 
-# TODO: Fix this, it fails for some reason, it is needed for screening of 1rdms
-def compute_contraction_upper_bond(contractions, deriv_order):
+    r_cut = rho / np.sqrt(alpha)
+    if np.ndim(c) == 0 and np.ndim(alpha) == 0:
+        return float(r_cut)
+    return r_cut
+
+
+def compute_contraction_upper_bound(contractions, deriv_order):
     r"""Compute an upper bound for a contraction or its derivatives for any point.
 
     The upper bound for a contraction or its Cartesian derivative at any point is given by the
-    maximum upper bound of its constituent primitive Gaussians or their derivatives (see
-    `compute_primitive_upper_bound`).
+    sum of the upper bounds of its constituent primitive Gaussians or their derivatives (see
+    :func:`compute_primitive_upper_bound`).
 
     Parameters
     ----------
@@ -184,39 +286,34 @@ def compute_contraction_upper_bond(contractions, deriv_order):
     # use absolute value (indicating magnitude) of primitive contributions
     coeffs = np.abs(contractions.coeffs)  # shape (K, M)
 
-    # compute cutoff radius for all primitives in all contractions
     upper_bounds = compute_primitive_upper_bound(coeffs, exps, angm, deriv_order)
 
-    return np.sum(upper_bounds)
+    return float(np.sum(upper_bounds))
+
+
+# Backwards-compatible alias for the original misspelled name
+compute_contraction_upper_bond = compute_contraction_upper_bound
 
 
 def compute_primitive_upper_bound(c, alpha, angm, deriv_order):
-    r"""Compute an upper bound for a primitive Gaussian or its derivatives at a distance r.
+    r"""Compute an upper bound for a 3D Cartesian primitive Gaussian or its derivatives at any point.
 
-    The upper bound for a primitive Gaussian or its Cartesian derivative at a distance r from its
-    center is given by:
+    For a 3D Cartesian primitive with exponent :math:`\alpha`, angular momentum :math:`\ell`, and
+    Cartesian derivative order :math:`k`, the exact supremum over :math:`\mathbb{R}^3` scales as
 
     .. math::
-        U(r) =  |c| n  (2 \alpha)^{k} r^{\ell + k}e^{-\alpha r^2}
 
-    where :math:`c` is the coefficient of the primitive Gaussian, :math:`\alpha` is its exponent,
-    :math:`\ell` is the angular momentum quantum number, :math:`k` is the total order of the
-    derivative (0 for the function itself), and :math:`n` is the normalization factor given by:
-    .. math::
+        \sup_{\mathbf{r} \in \mathbb{R}^3} |c \, \partial^{\mathbf{d}} \phi_{\mathbf{a}}(\mathbf{r})|
+        \le |c| \, n \, \alpha^{\frac{k - \ell}{2}} \, M(\ell, k),
 
-        n = \left( \frac{2 \alpha}{\pi} \right)^{\frac{1}{4}}
-            \frac{(4 \alpha)^{\frac{\ell}{2}}}{\sqrt{(2\ell + 1)!!}}
-
-    The primitive upper bound is then:
-    .. math::
-        max(U(r)) = |c| n (2 \alpha)^{\frac{k - \ell}{2}}
-        (\ell + k)^{\frac{\ell + k}{2}} e^{-\frac{\ell + k}{2}}
+    where :math:`n` is the maximum 3D Cartesian normalization constant in the shell and
+    :math:`M(\ell, k)` is the maximum dimensionless 3D derivative factor.
 
     Parameters
     ----------
-    c : float
+    c : float or np.ndarray
         Coefficient of the primitive Gaussian.
-    alpha : float
+    alpha : float or np.ndarray
         Exponent :math:`\alpha` of the primitive Gaussian.
     angm : int
         Angular momentum quantum number :math:`\ell` of the primitive Gaussian.
@@ -225,22 +322,14 @@ def compute_primitive_upper_bound(c, alpha, angm, deriv_order):
 
     Returns
     -------
-    float
+    float or np.ndarray
         An upper bound for the absolute value of the primitive Gaussian or its derivative at any
         point.
     """
-    # Compute normalization factor n for the primitive Gaussian
-    n = (2 * alpha / np.pi) ** 0.25 * (4 * alpha) ** (angm / 2) / np.sqrt(factorial2(2 * angm + 1))
-
-    if angm + deriv_order == 0:
-        return np.abs(c) * n
-
-    # compute logarithm of the upper bound to avoid over/underflow
-    up_log = (
-        np.log(np.abs(c) * n)
-        + (deriv_order - angm) / 2 * np.log(2 * alpha)
-        + (deriv_order + angm) / 2 * np.log(deriv_order + angm)
-        - (deriv_order + angm) / 2
-    )
-
-    return np.exp(up_log)
+    n = _max_cartesian_norm_factor(alpha, angm)
+    factor = _max_deriv_factor_3d(angm, deriv_order)
+    # Guard against 1-ULP floating-point rounding below the exact supremum
+    bound = np.abs(c) * n * (alpha ** ((deriv_order - angm) / 2)) * factor * (1.0 + 1e-14)
+    if np.ndim(c) == 0 and np.ndim(alpha) == 0:
+        return float(bound)
+    return bound
