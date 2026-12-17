@@ -1,4 +1,5 @@
 """Test gbasis.evals.stress_tensor."""
+from gbasis.contractions import GeneralizedContractionShell
 from gbasis.evals.density import (
     evaluate_density_laplacian,
     evaluate_deriv_density,
@@ -255,10 +256,10 @@ def test_evaluate_ehrenfest_hessian():
                     + 0.5 * temp8
                 )
                 ref_d += temp3 + temp4 + temp5 + temp6 - temp9
-            assert np.allclose(test_a[:, j, k], -ref_a)
-            assert np.allclose(test_b[:, j, k], -ref_b)
-            assert np.allclose(test_c[:, j, k], -ref_c)
-            assert np.allclose(test_d[:, j, k], -ref_d)
+            assert np.allclose(test_a[:, j, k], ref_a)
+            assert np.allclose(test_b[:, j, k], ref_b)
+            assert np.allclose(test_c[:, j, k], ref_c)
+            assert np.allclose(test_d[:, j, k], ref_d)
     assert np.allclose(
         evaluate_ehrenfest_hessian(
             np.identity(40), basis, points, 0, 0, np.identity(40), symmetric=True
@@ -273,3 +274,33 @@ def test_evaluate_ehrenfest_hessian():
         )
         / 2,
     )
+
+
+@pytest.mark.parametrize("alpha, beta", [(1, 0), (0, 0), (0.5, 0.3), (0.2, 0.7)])
+def test_evaluate_ehrenfest_hessian_finite_difference(alpha, beta):
+    """Test that evaluate_ehrenfest_hessian equals -dF_j/dr_k by finite differences."""
+    rng = np.random.default_rng(0)
+    s1 = GeneralizedContractionShell(
+        1, np.array([0.1, -0.2, 0.3]), np.array([1.0, 0.5]), np.array([0.8, 0.3]), "cartesian"
+    )
+    s2 = GeneralizedContractionShell(
+        2, np.array([-0.4, 0.5, -0.1]), np.array([1.2]), np.array([0.6]), "cartesian"
+    )
+    basis = [s1, s2]
+    n_basis = sum(len(shell.norm_prim_cart) for shell in basis)
+    coeffs = rng.normal(size=(n_basis, n_basis))
+    rdm = coeffs @ coeffs.T
+
+    points = np.array([[0.25, -0.35, 0.45]])
+    hess = evaluate_ehrenfest_hessian(rdm, basis, points, alpha=alpha, beta=beta)[0]
+
+    eps = 1e-5
+    grad_force = np.zeros((3, 3))
+    for k in range(3):
+        shift = np.zeros(3)
+        shift[k] = eps
+        f_plus = evaluate_ehrenfest_force(rdm, basis, points + shift, alpha=alpha, beta=beta)[0]
+        f_minus = evaluate_ehrenfest_force(rdm, basis, points - shift, alpha=alpha, beta=beta)[0]
+        grad_force[:, k] = (f_plus - f_minus) / (2 * eps)
+
+    assert np.allclose(hess, -grad_force, atol=1e-6)

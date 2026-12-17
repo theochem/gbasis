@@ -265,7 +265,7 @@ def evaluate_ehrenfest_hessian(
             =&
             - \frac{\partial}{\partial r_k} F_j(\mathbf{r} | \alpha, \beta)\\
             =&
-            \alpha
+            - \alpha
             \sum_i
             \left(
                 \frac{\partial^4}{\partial r^2_i \partial r_k \partial r'_j}
@@ -273,7 +273,7 @@ def evaluate_ehrenfest_hessian(
                 +\frac{\partial^4}{\partial r^2_i \partial r'_j \partial r'_k}
                 \gamma(\mathbf{r}, \mathbf{r}')
             \right)_{\mathbf{r} = \mathbf{r}'}\\
-            &- (1 - \alpha)
+            &+ (1 - \alpha)
             \sum_i
             \left(
                 \frac{\partial^4}{\partial r^2_i \partial r_j \partial r_k}
@@ -281,7 +281,7 @@ def evaluate_ehrenfest_hessian(
                 + \frac{\partial^4}{\partial r^2_i \partial r_j \partial r'_k}
                 \gamma(\mathbf{r}, \mathbf{r})
             \right)_{\mathbf{r} = \mathbf{r}'}\\
-            &- (1 - 2\alpha)
+            &+ (1 - 2\alpha)
             \sum_i
             \left(
                 \frac{\partial^4}{\partial r_i \partial r_j \partial r_k \partial r'_i}
@@ -289,7 +289,7 @@ def evaluate_ehrenfest_hessian(
                 + \frac{\partial^4}{\partial r_i \partial r_j \partial r'_i \partial r'_k}
                 \gamma(\mathbf{r}, \mathbf{r})
             \right)_{\mathbf{r} = \mathbf{r}'}\\
-            &+ \frac{1}{2} \beta
+            &- \frac{1}{2} \beta
                 \left(
                     \frac{\partial^4}{\partial r_j \partial r_k \partial x^2}
                     + \frac{\partial^4}{\partial r_j \partial r_k \partial y^2}
@@ -349,7 +349,7 @@ def evaluate_ehrenfest_hessian(
         for j, orders_three in enumerate(np.identity(3, dtype=int)):
             for orders_one in np.identity(3, dtype=int):
                 if alpha != 0:
-                    output[i, j] += alpha * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] -= alpha * evaluate_deriv_reduced_density_matrix(
                         2 * orders_one + orders_three,
                         orders_two,
                         one_density_matrix,
@@ -357,7 +357,7 @@ def evaluate_ehrenfest_hessian(
                         points,
                         transform=transform,
                     )
-                    output[i, j] += alpha * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] -= alpha * evaluate_deriv_reduced_density_matrix(
                         2 * orders_one,
                         orders_two + orders_three,
                         one_density_matrix,
@@ -366,7 +366,7 @@ def evaluate_ehrenfest_hessian(
                         transform=transform,
                     )
                 if alpha != 1:
-                    output[i, j] -= (1 - alpha) * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] += (1 - alpha) * evaluate_deriv_reduced_density_matrix(
                         2 * orders_one + orders_two + orders_three,
                         np.array([0, 0, 0]),
                         one_density_matrix,
@@ -374,7 +374,7 @@ def evaluate_ehrenfest_hessian(
                         points,
                         transform=transform,
                     )
-                    output[i, j] -= (1 - alpha) * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] += (1 - alpha) * evaluate_deriv_reduced_density_matrix(
                         2 * orders_one + orders_two,
                         orders_three,
                         one_density_matrix,
@@ -383,7 +383,7 @@ def evaluate_ehrenfest_hessian(
                         transform=transform,
                     )
                 if alpha != 0.5:
-                    output[i, j] -= (1 - 2 * alpha) * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] += (1 - 2 * alpha) * evaluate_deriv_reduced_density_matrix(
                         orders_one + orders_two + orders_three,
                         orders_one,
                         one_density_matrix,
@@ -391,7 +391,7 @@ def evaluate_ehrenfest_hessian(
                         points,
                         transform=transform,
                     )
-                    output[i, j] -= (1 - 2 * alpha) * evaluate_deriv_reduced_density_matrix(
+                    output[i, j] += (1 - 2 * alpha) * evaluate_deriv_reduced_density_matrix(
                         orders_one + orders_two,
                         orders_one + orders_three,
                         one_density_matrix,
@@ -400,7 +400,7 @@ def evaluate_ehrenfest_hessian(
                         transform=transform,
                     )
                 if beta != 0:
-                    output[i, j] += (
+                    output[i, j] -= (
                         0.5
                         * beta
                         * evaluate_deriv_density(
