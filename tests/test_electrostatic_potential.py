@@ -231,3 +231,22 @@ def test_electrostatic_potential_mix():
         ),
         horton_nucattract,
     )
+
+
+def test_electrostatic_potential_transform():
+    """Test electrostatic_potential with a density matrix in a smaller transformed basis."""
+    basis_dict = parse_nwchem(find_datafile("data_631g.nwchem"))
+    coords = np.array([[0.0, 0.0, 0.0], [0.3, -0.2, 2.1]])
+    charges = np.array([6.0, 1.0])
+    basis = make_contractions(basis_dict, ["C", "H"], coords, "spherical")
+    nao = sum(cont.num_sph * cont.num_seg_cont for cont in basis)
+    transform = np.random.default_rng(0).normal(size=(5, nao))
+    dm = np.diag([2.0, 2.0, 2.0, 1.0, 0.5])
+    points = np.array([[1.0, 1.0, 1.0], [-0.5, 0.2, 3.0]])
+
+    assert np.allclose(
+        electrostatic_potential(basis, dm, points, coords, charges, transform=transform),
+        electrostatic_potential(basis, transform.T @ dm @ transform, points, coords, charges),
+    )
+    with pytest.raises(ValueError):
+        electrostatic_potential(basis, np.identity(4), points, coords, charges, transform=transform)
