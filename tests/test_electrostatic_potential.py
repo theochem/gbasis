@@ -231,3 +231,31 @@ def test_electrostatic_potential_mix():
         ),
         horton_nucattract,
     )
+
+def test_electrostatic_potential_transformed_non_square():
+    """Test electrostatic_potential with a non-square transform matrix."""
+    basis_dict = parse_nwchem(find_datafile("data_631g.nwchem"))
+    coords = np.array([[0.0, 0.0, 0.0], [0.3, -0.2, 2.1]])
+    charges = np.array([6.0, 1.0])
+    basis = make_contractions(basis_dict, ["C", "H"], coords, "spherical")
+    nao = sum(s.num_sph * s.num_seg_cont for s in basis)
+    rng = np.random.default_rng(0)
+    transform = rng.normal(size=(5, nao))
+    dm_mo = np.diag([2.0] * 5)
+    dm_ao = transform.T @ dm_mo @ transform
+    points = np.array([[1.0, 1.0, 1.0], [-0.5, 0.8, 1.2]])
+
+    esp_mo = electrostatic_potential(
+        basis, dm_mo, points, coords, charges, transform=transform
+    )
+    esp_ao = electrostatic_potential(basis, dm_ao, points, coords, charges)
+    assert np.allclose(esp_mo, esp_ao)
+
+    with pytest.raises(ValueError):
+        electrostatic_potential(
+            basis, np.diag([2.0] * 4), points, coords, charges, transform=transform
+        )
+    with pytest.raises(ValueError):
+        electrostatic_potential(
+            basis, dm_mo, points, coords, charges, transform=np.ones((5, nao - 1))
+        )

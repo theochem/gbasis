@@ -104,38 +104,39 @@ def electrostatic_potential(
     if threshold_dist < 0:
         raise ValueError("`threshold_dist` must be greater than or equal to zero.")
 
-    coord_type = [ct for ct in [shell.coord_type for shell in basis]]
+    coord_type = [shell.coord_type for shell in basis]
 
     if all(ct == "cartesian" for ct in coord_type):
-        if sum(cont.num_cart * cont.num_seg_cont for cont in basis) != one_density_matrix.shape[0]:
-            raise ValueError(
-                "`one_density_matrix` does not have number of rows/columns that is equal to the "
-                "total number of Cartesian contractions (atomic orbitals)."
-            )
+        num_ao = sum(cont.num_cart * cont.num_seg_cont for cont in basis)
+        ao_label = "Cartesian contractions (atomic orbitals)"
     elif all(ct == "spherical" for ct in coord_type):
-        if sum(cont.num_sph * cont.num_seg_cont for cont in basis) != one_density_matrix.shape[0]:
+        num_ao = sum(cont.num_sph * cont.num_seg_cont for cont in basis)
+        ao_label = "spherical contractions (atomic orbitals)"
+    else:
+        num_ao = sum(
+            cont.num_sph * cont.num_seg_cont if j == "spherical" else cont.num_cart * cont.num_seg_cont
+            for cont, j in zip(basis, coord_type)
+        )
+        ao_label = "contractions in the given coordinate systems (atomic orbitals)"
+
+    if transform is None:
+        if num_ao != one_density_matrix.shape[0]:
             raise ValueError(
                 "`one_density_matrix` does not have number of rows/columns that is equal to the "
-                "total number of spherical contractions (atomic orbitals)."
-            )
-    elif isinstance(coord_type, (list, tuple)):
-        if (
-            sum(
-                cont.num_sph * cont.num_seg_cont
-                if j == "spherical"
-                else cont.num_cart * cont.num_seg_cont
-                for cont, j in zip(basis, coord_type)
-            )
-            != one_density_matrix.shape[0]
-        ):
-            raise ValueError(
-                "`one_density_matrix` does not have number of rows/columns that is equal to the "
-                "total number of contractions in the given coordinate systems (atomic orbitals)."
+                f"total number of {ao_label}."
             )
     else:
-        raise TypeError(
-            "`coord_type` must be a list/tuple of the strings 'spherical' or 'cartesian'."
-        )
+        if not (isinstance(transform, np.ndarray) and transform.ndim == 2):
+            raise TypeError("`transform` must be a two-dimensional `numpy` array.")
+        if transform.shape[1] != num_ao:
+            raise ValueError(
+                f"`transform` must have number of columns equal to the total number of {ao_label}."
+            )
+        if transform.shape[0] != one_density_matrix.shape[0]:
+            raise ValueError(
+                "`one_density_matrix` does not have number of rows/columns that is equal to the "
+                "number of transformed orbitals (`transform.shape[0]`)."
+            )
     hartree_potential = point_charge_integral(
         basis, points, -np.ones(points.shape[0]), transform=transform
     )
