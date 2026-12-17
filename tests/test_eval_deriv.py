@@ -305,3 +305,23 @@ def test_evaluate_deriv_basis_lincomb():
             tol_screen=1e-8,
         ),
     )
+
+
+@pytest.mark.parametrize("screen_basis", [False, True])
+@pytest.mark.parametrize("orders", [[3, 0, 0], [0, 4, 0], [1, 0, 3], [2, 3, 1]])
+def test_evaluate_deriv_basis_direct_higher_orders(orders, screen_basis):
+    """Test that "direct" gives the same derivatives as "general" for orders above two."""
+    basis = [
+        GeneralizedContractionShell(
+            angmom, np.zeros(3), np.array([[1.0]]), np.array([0.8]), "cartesian"
+        )
+        for angmom in range(3)
+    ]
+    points = np.array([[0.4, 0.2, 0.1], [0.9, -0.3, 0.5]])
+    orders = np.array(orders)
+    assert np.allclose(
+        evaluate_deriv_basis(basis, points, orders, deriv_type="direct", screen_basis=screen_basis),
+        evaluate_deriv_basis(
+            basis, points, orders, deriv_type="general", screen_basis=screen_basis
+        ),
+    )

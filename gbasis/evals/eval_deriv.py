@@ -135,6 +135,10 @@ class EvalDeriv(BaseOneIndex):
         if orders.dtype != int:
             raise ValueError("Orders of the derivatives must be given as integers.")
 
+        # "direct" only implements first and second order derivatives
+        if deriv_type == "direct" and np.any(orders > 2):
+            deriv_type = "general"
+
         alphas = contractions.exps
         prim_coeffs = contractions.coeffs
         angmom_comps = contractions.angmom_components_cart
