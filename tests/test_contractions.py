@@ -26,6 +26,12 @@ def test_coord_setter():
     with pytest.raises(TypeError):
         test.coord = np.array([1, 2])
     with pytest.raises(TypeError):
+        test.coord = np.array([[1.0, 2.0, 3.0]])
+    with pytest.raises(TypeError):
+        test.coord = np.array([[1.0], [2.0], [3.0]])
+    with pytest.raises(TypeError):
+        test.coord = np.array([[[1.0, 2.0, 3.0]]])
+    with pytest.raises(TypeError):
         test.coord = np.array([1, 2, 3], dtype=bool)
 
 

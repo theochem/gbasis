@@ -207,12 +207,12 @@ class GeneralizedContractionShell:
         Raises
         ------
         TypeError
-            If `coord` is not a `numpy` array of dimension 3.
+            If `coord` is not a `numpy` array of shape (3,).
             If `coord` does not have data type of int or float.
 
         """
-        if not (isinstance(coord, np.ndarray) and coord.size == 3):
-            raise TypeError("Coordinate must be given as a `numpy` array of dimension 3.")
+        if not (isinstance(coord, np.ndarray) and coord.shape == (3,)):
+            raise TypeError("Coordinate must be given as a 1D `numpy` array of shape (3,).")
         if coord.dtype == int:
             coord = coord.astype(float)
         if coord.dtype != float:
