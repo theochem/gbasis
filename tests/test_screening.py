@@ -2,11 +2,16 @@
 
 import numpy as np
 import pytest
+from gbasis.contractions import GeneralizedContractionShell
 from gbasis.parsers import make_contractions, parse_nwchem
-from gbasis.screening import is_two_index_overlap_screened, compute_primitive_upper_bound
-from gbasis.screening import compute_primitive_cutoff_radius, compute_contraction_upper_bond
+from gbasis.screening import (
+    compute_contraction_upper_bond,
+    compute_contraction_upper_bound,
+    compute_primitive_cutoff_radius,
+    compute_primitive_upper_bound,
+    is_two_index_overlap_screened,
+)
 from gbasis.evals.eval_deriv import _eval_deriv_contractions
-from gbasis.utils import factorial2
 from utils import find_datafile
 
 
@@ -46,68 +51,85 @@ def test_is_two_index_overlap_screened(bond_length, tol_screen):
         ), "Screening results do not match the expected values based on cutoff distances."
 
 
-@pytest.mark.parametrize("angm", [0, 3])
+@pytest.mark.parametrize("angm", [0, 1, 2, 3])
 @pytest.mark.parametrize("alpha", [0.5, 2.0])
 @pytest.mark.parametrize("coeff", [0.1, 0.8])
-@pytest.mark.parametrize("deriv_order", [0, 4])
+@pytest.mark.parametrize("deriv_order", [0, 2, 4])
 @pytest.mark.parametrize("tol_screen", [1e-4, 1e-8])
 def test_compute_primitive_cutoff_radius(angm, alpha, coeff, deriv_order, tol_screen):
-    """Test the computation of the primitive cutoff radius."""
-
-    def compute_primitive_value(r, c, alpha, angm, deriv_order):
-        """Compute the primitive value at the given radius."""
-        n = (
-            (2 * alpha / np.pi) ** 0.25
-            * (4 * alpha) ** (angm / 2)
-            / np.sqrt(factorial2(2 * angm + 1))
-        )
-        # Include derivative polynomial factor as radial bound
-        radial_factor = r ** (angm + deriv_order)
-        derivative_scale = (2 * alpha) ** deriv_order  # optional scaling from derivative
-        return c * n * derivative_scale * radial_factor * np.exp(-alpha * r**2)
-
+    """Test that actual 3D Cartesian primitives stay below tol_screen past the cutoff radius."""
     cutoff_r = compute_primitive_cutoff_radius(
         coeff, alpha, angm, deriv_order=deriv_order, tol_screen=tol_screen
     )
-    val_over_cutoff = compute_primitive_value(
-        cutoff_r + 1e-3, coeff, alpha, angm, deriv_order=deriv_order
+    shell = GeneralizedContractionShell(
+        angm,
+        np.array([0.0, 0.0, 0.0]),
+        np.array([[coeff]]),
+        np.array([alpha]),
+        "cartesian",
     )
-
+    # Sample directions on axes and diagonals just outside cutoff_r
+    dirs = np.array(
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 1.0] / np.sqrt(3.0)]
+    )
+    points = (cutoff_r + 1e-3) * dirs
+    orders = np.array([deriv_order, 0, 0])
+    vals = _eval_deriv_contractions(
+        points,
+        orders,
+        shell.coord,
+        shell.angmom_components_cart,
+        shell.exps,
+        shell.coeffs,
+        shell.norm_prim_cart,
+    )
+    max_val = np.max(np.abs(vals))
     assert (
-        val_over_cutoff < tol_screen
-    ), f"Value {val_over_cutoff} at r={cutoff_r + 1e-3} is not below the tolerance {tol_screen}"
+        max_val < tol_screen
+    ), f"Value {max_val} at r={cutoff_r + 1e-3} is not below the tolerance {tol_screen}"
 
 
-def test_compute_compute_primitive_upper_bound():
-    """Test the computation of the primitive upper bound."""
+def test_compute_primitive_cutoff_radius_below_tolerance():
+    """Cutoff radius should be 0.0 (not NaN) when the primitive peak is already <= tol_screen."""
+    assert compute_primitive_cutoff_radius(0.1, 0.5, 0, deriv_order=0, tol_screen=10.0) == 0.0
+    assert compute_primitive_cutoff_radius(0.0, 0.5, 2, deriv_order=1, tol_screen=1e-6) == 0.0
 
-    rgrid = np.linspace(0, 80, 1000)
 
-    def compute_primitive_value(r, c, alpha, angm, deriv_order):
-        """Compute the primitive value at the given radius."""
-        n = (
-            (2 * alpha / np.pi) ** 0.25
-            * (4 * alpha) ** (angm / 2)
-            / np.sqrt(factorial2(2 * angm + 1))
-        )
-        # Include derivative polynomial factor as radial bound
-        radial_factor = r ** (angm + deriv_order)
-        derivative_scale = (2 * alpha) ** deriv_order  # optional scaling from derivative
-        return c * n * derivative_scale * radial_factor * np.exp(-alpha * r**2)
-
-    angmom = 3
-    deriv_order = 2
+@pytest.mark.parametrize("angm", [0, 1, 2, 3])
+@pytest.mark.parametrize("deriv_order", [0, 1, 2, 3])
+def test_compute_primitive_upper_bound(angm, deriv_order):
+    """Test that compute_primitive_upper_bound bounds actual 3D Cartesian primitives."""
     alpha = 0.5
     coeff = 0.8
-    prim_vals = compute_primitive_value(rgrid, coeff, alpha, angmom, deriv_order)
-    upper_bound = compute_primitive_upper_bound(coeff, alpha, angmom, deriv_order)
-    assert np.all(prim_vals <= upper_bound), "Primitive values exceed the computed upper bound"
+    shell = GeneralizedContractionShell(
+        angm,
+        np.array([0.0, 0.0, 0.0]),
+        np.array([[coeff]]),
+        np.array([alpha]),
+        "cartesian",
+    )
+    r = np.linspace(0.0, 10.0, 200)
+    points = np.column_stack([r, 0.5 * r, 0.25 * r])
+    upper_bound = compute_primitive_upper_bound(coeff, alpha, angm, deriv_order)
+    for dx in range(deriv_order + 1):
+        for dy in range(deriv_order - dx + 1):
+            dz = deriv_order - dx - dy
+            vals = _eval_deriv_contractions(
+                points,
+                np.array([dx, dy, dz]),
+                shell.coord,
+                shell.angmom_components_cart,
+                shell.exps,
+                shell.coeffs,
+                shell.norm_prim_cart,
+            )
+            assert np.all(np.abs(vals) <= upper_bound)
 
 
-@pytest.mark.skip(reason="The implementation fails for some reason")
-@pytest.mark.parametrize("deriv_order", [0, 2])
-def test_compute_contraction_upper_bond(deriv_order):
+@pytest.mark.parametrize("deriv_order", [0, 1, 2, 3])
+def test_compute_contraction_upper_bound(deriv_order):
     """Test the computation of the contraction upper bound."""
+    assert compute_contraction_upper_bond is compute_contraction_upper_bound
 
     atcoord = np.array([[0.0, 0.0, 0.0]])
     # Create a line of points along z axis
@@ -118,7 +140,7 @@ def test_compute_contraction_upper_bond(deriv_order):
 
     basis = get_atom_contractions_data("O", atcoord)
     for contractions in basis:
-        computed_upper_bound = compute_contraction_upper_bond(contractions, deriv_order=deriv_order)
+        computed_upper_bound = compute_contraction_upper_bound(contractions, deriv_order=deriv_order)
         alphas = contractions.exps
         prim_coeffs = contractions.coeffs
         angmom_comps = contractions.angmom_components_cart
