@@ -8,9 +8,6 @@ C shell-loop implementations for efficiency, achieving significant speedups
 over pure-Python implementations.
 """
 
-import os
-import sys
-
 from gbasis.integrals.lib import libcint_bindings
 
 
@@ -1260,7 +1257,6 @@ class CBasis:
 
         # Cartesian normalization
         if self._ovlp_minhalf is not None:
-            s = self._ovlp_minhalf
             dip  = np.einsum("a,b,abc->abc", self._ovlp_minhalf, self._ovlp_minhalf, dip)
             quad = np.einsum("a,b,abc->abc", self._ovlp_minhalf, self._ovlp_minhalf, quad)
             oct_ = np.einsum("a,b,abc->abc", self._ovlp_minhalf, self._ovlp_minhalf, oct_)

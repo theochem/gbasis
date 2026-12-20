@@ -1,18 +1,11 @@
 """Test gbasis.integrals.libcint."""
 
 import pytest
-import os
 import sys
-
-from os.path import dirname, join
-from glob import glob
 
 import numpy as np
 import numpy.testing as npt
 
-import gbasis
-
-from gbasis.integrals.angular_momentum import angular_momentum_integral
 from gbasis.integrals.electron_repulsion import (
     electron_repulsion_integral,
     electron_repulsion_integral_improved,
