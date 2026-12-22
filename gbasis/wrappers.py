@@ -138,7 +138,7 @@ def from_iodata(mol):
         """
 
         def assign_norm_cont(self):
-            """Asign 1.0 as normalization constant instead of renormalizing.
+            """Assign 1.0 as normalization constant instead of renormalizing.
 
             IOData does not impose a normalization convention of the contractions
             to support file formats that follow different conventions.

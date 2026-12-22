@@ -1,7 +1,7 @@
 # Instructions On Documentation
 
 In-order to build the documentation locally, the following commands need to
-be runned. The html files are created in an folder called "_build".
+be run. The html files are created in a folder called "_build".
 
 ```bash
 # # Generates API html for grid while ignoring the test and data folders.

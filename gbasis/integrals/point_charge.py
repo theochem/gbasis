@@ -301,7 +301,7 @@ def point_charge_integral(basis, points_coords, points_charge, transform=None):
     eval_array : np.ndarray(K, K, N)
         Evaluations of the basis functions at the given coordinates.
         If keyword argument `transform` is provided, then the transformed basis functions will be
-        evaluted at the given points.
+        evaluated at the given points.
         `K` is the total number of basis functions within the given basis set.
         `N` is the number of point charges.
 
