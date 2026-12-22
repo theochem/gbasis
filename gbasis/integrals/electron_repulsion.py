@@ -212,7 +212,7 @@ class ElectronRepulsionIntegral(BaseFourIndexSymmetric):
 
 
 def electron_repulsion_integral(basis, transform=None, notation="physicist"):
-    r"""Return the electron repulsion integrals fo the given basis set.
+    r"""Return the electron repulsion integrals for the given basis set.
 
     In the Chemists' notation, the integrals are:
 

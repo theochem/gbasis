@@ -250,7 +250,7 @@ def _first_derivative(center_coords, gauss, indices_first_deriv, angmom_comps, a
     gauss : np.ndarray(K, 3, N)
         variable containing ..math::e^{-\alpha\left(x-X_{A}\right)^{2}}
     indices_first_deriv: boolean np.array(L, 3)
-        array contaning boolean values corresponding to coordinates for first derivative
+        array containing boolean values corresponding to coordinates for first derivative
     angmom_comps : np.ndarray(L, 3)
         Components of the angular momentum, :math:`(a_x, a_y, a_z)`.
         Angular momentum components must be given as a two dimensional array, even if only one
@@ -313,7 +313,7 @@ def _second_derivative(center_coords, gauss, indices_second_deriv, angmom_comps,
     gauss : np.ndarray(K, 3, N)
         variable containing ..math::e^{-\alpha\left(x-X_{A}\right)^{2}}
     indices_second_deriv: boolean np.array(L, 3)
-        array contaning boolean values corresponding to coordinates for second derivative
+        array containing boolean values corresponding to coordinates for second derivative
     angmom_comps : np.ndarray(L, 3)
         Components of the angular momentum, :math:`(a_x, a_y, a_z)`.
         Angular momentum components must be given as a two dimensional array, even if only one
