@@ -30,7 +30,7 @@ def parse_nwchem(nwchem_basis_file):
     with open(nwchem_basis_file, "r") as basis_fh:
         nwchem_basis = basis_fh.read()
 
-    data = re.split(r"\n\s*(\w[\w]?)[ ]+(\w+)\s*\n", nwchem_basis)
+    data = re.split(r"\n\s*(\w[\w]?)[ \t]+(\w+)\s*\n", nwchem_basis)
     dict_angmom = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5, "i": 6, "k": 7}
     # remove first part
     if "\n" in data[0]:  # pragma: no branch
