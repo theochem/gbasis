@@ -5,6 +5,16 @@ import pytest
 from utils import find_datafile
 
 
+def test_parse_nwchem_tab_separated_shell(tmp_path):
+    """A tab between element and shell must start a new contraction."""
+    basis = tmp_path / "shells.nwchem"
+    basis.write_text('basis "ao basis" spherical\n# shells\nH S\n  2.0 1.0\nH\tP\n  1.0 0.5\nend\n')
+    shells = parse_nwchem(basis)["H"]
+    assert [shell[0] for shell in shells] == [0, 1]
+    np.testing.assert_array_equal(shells[0][1], [2.0])
+    np.testing.assert_array_equal(shells[1][2], [[0.5]])
+
+
 def test_parse_nwchem_sto6g():
     """Test gbasis.parsers.parse_nwchem for sto6g."""
     test = parse_nwchem(find_datafile("data_sto6g.nwchem"))
