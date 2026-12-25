@@ -230,3 +230,14 @@ def test_overlap_screening_accuracy(precision):
     overlaps = overlap_integral(contraction, tol_screen=tol_screen)
     overlaps_no_screen = overlap_integral(contraction, screen_basis=False)
     assert np.allclose(overlaps, overlaps_no_screen, atol=precision)
+
+
+@pytest.mark.parametrize("cart", [True, False])
+def test_overlap_pyscf_basis(cart):
+    """Test the overlap of a basis from from_pyscf against pyscf, also for Cartesian d and f shells."""
+    pytest.importorskip("pyscf")
+    from pyscf import gto
+    from gbasis.wrappers import from_pyscf
+
+    mol = gto.M(atom="O 0 0 0; H 0 0.757 0.587; H 0 -0.757 0.587", basis="cc-pvtz", cart=cart)
+    assert np.allclose(overlap_integral(from_pyscf(mol)), mol.intor("int1e_ovlp"))
