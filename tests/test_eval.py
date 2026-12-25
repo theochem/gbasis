@@ -331,12 +331,11 @@ def test_evaluate_basis_pyscf():
     )
 
 
-@pytest.mark.xfail
 def test_evaluate_basis_pyscf_cart_norm():
-    """Test gbasis.evals.eval.evaluate_basis against pyscf results.
+    """Test gbasis.evals.eval.evaluate_basis against pyscf for Cartesian d, f and g functions.
 
-    These cases fail because pyscf seems to have a different normalization constant for the d and f
-    orbitals.
+    For angular momentum 2 and higher, pyscf does not normalize each Cartesian component to one,
+    and the basis made by `from_pyscf` must follow it.
 
     """
     pytest.importorskip("pyscf")
@@ -344,7 +343,7 @@ def test_evaluate_basis_pyscf_cart_norm():
     from pyscf import gto
     from gbasis.wrappers import from_pyscf
 
-    mol = gto.Mole()
+    mol = gto.Mole(cart=True)
     mol.build(atom="H 0 0 0; He 0.8 0 0", basis="ano-rcc", spin=1)
     basis = from_pyscf(mol)
 
@@ -353,25 +352,7 @@ def test_evaluate_basis_pyscf_cart_norm():
     grid_3d = np.vstack([grid_x.ravel(), grid_y.ravel(), grid_z.ravel()]).T
 
     pyscf_eval_cart = gto.eval_gto(mol, "GTOval_cart", grid_3d)
-
-    # d orbitals are all off by some scalar factor
-    assert np.allclose(
-        evaluate_basis(basis, grid_3d, coord_type="cartesian", screen_basis=False)[18:36],
-        pyscf_eval_cart.T[18:36],
-    )
-    assert np.allclose(
-        evaluate_basis(basis, grid_3d, coord_type="cartesian", screen_basis=False)[65:83],
-        pyscf_eval_cart.T[65:83],
-    )
-    # f orbitals are all off by some scalar factor
-    assert np.allclose(
-        evaluate_basis(basis, grid_3d, coord_type="cartesian", screen_basis=False)[36:46],
-        pyscf_eval_cart.T[36:46],
-    )
-    assert np.allclose(
-        evaluate_basis(basis, grid_3d, coord_type="cartesian", screen_basis=False)[83:103],
-        pyscf_eval_cart.T[83:103],
-    )
+    assert np.allclose(evaluate_basis(basis, grid_3d, screen_basis=False), pyscf_eval_cart.T)
 
 
 @pytest.mark.parametrize("precision", [1.0e-5, 1.0e-6, 1.0e-7, 1.0e-8])

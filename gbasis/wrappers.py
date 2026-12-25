@@ -3,6 +3,7 @@
 import numpy as np
 
 from gbasis.contractions import GeneralizedContractionShell
+from gbasis.utils import factorial2
 
 CONVENTIONS_LIBCINT = {
     (5, "p"): ["s5", "s4", "s3", "s2", "s1", "c0", "c1", "c2", "c3", "c4", "c5"],
@@ -297,6 +298,34 @@ def from_pyscf(mol):
         See `gbasis.contractions.GeneralizedContractionShell` for the documentation.
 
         """
+
+        def assign_norm_cont(self):
+            r"""Store the normalization constants that pyscf uses for its contractions.
+
+            Spherical contractions and Cartesian s and p contractions are normalized to one, as in
+            gbasis. For Cartesian contractions with :math:`\ell \geq 2`, pyscf (through libcint)
+            gives every component the same radial normalization, so a component
+            :math:`\mathbf{a} = (a_x, a_y, a_z)` has the norm
+
+            .. math::
+                \int \phi_{\mathbf{a}}(\mathbf{r})^2 d\mathbf{r}
+                = \frac{4 \pi (2a_x - 1)!! (2a_y - 1)!! (2a_z - 1)!!}{(2\ell + 1)!!}
+
+            The constants are scaled by the square root of this norm, so that the basis functions
+            are the ones in pyscf and pyscf's density matrices and molecular orbital coefficients
+            can be used with them.
+
+            """
+            super().assign_norm_cont()
+            if coord_types == "cartesian" and self.angmom > 1:
+                comps = self.angmom_components_cart
+                norm = (
+                    4
+                    * np.pi
+                    * np.prod(factorial2(2 * comps - 1), axis=1)
+                    / factorial2(2 * self.angmom + 1)
+                )
+                self.norm_cont = self.norm_cont * np.sqrt(norm)[np.newaxis, :]
 
         @property
         def angmom_components_sph(self):
